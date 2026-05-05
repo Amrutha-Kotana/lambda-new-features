@@ -1,0 +1,81 @@
+# ============================================================
+# DEMO: SAM Template showing all three features
+# This is for presentation purposes — shows the configuration
+# ============================================================
+
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: "B2B SaaS Analytics Platform — New Lambda Features"
+
+Resources:
+
+  # ─────────────────────────────────────────────────────────────
+  # Feature 1: TENANT ISOLATION MODE
+  # One function, per-tenant compute isolation
+  # ─────────────────────────────────────────────────────────────
+  AnalyticsQueryFunction:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: saas-analytics-query
+      Runtime: nodejs20.x
+      Handler: index.handler
+      MemorySize: 512
+      # ⬇️ THIS IS THE KEY CONFIGURATION
+      TenantIsolation:
+        Mode: ENABLED
+      # Lambda will create separate execution environments per tenant
+      # Tenant ID is passed in the invocation payload or context
+
+  # ─────────────────────────────────────────────────────────────
+  # Feature 2: LAMBDA MANAGED INSTANCES
+  # Heavy analytics on 32GB/16vCPU, fully managed
+  # ─────────────────────────────────────────────────────────────
+  HeavyAnalyticsFunction:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: saas-heavy-analytics
+      Runtime: nodejs20.x
+      Handler: index.handler
+      # ⬇️ MANAGED INSTANCES CONFIGURATION
+      ComputeConfig:
+        Mode: ManagedInstances
+        InstanceType: c7g.4xlarge    # Graviton4, compute-optimized
+        MemorySize: 32768            # 32 GB
+        # Multi-concurrency: each environment handles multiple requests
+      TenantIsolation:
+        Mode: ENABLED                # Can combine with tenant isolation!
+
+  # ─────────────────────────────────────────────────────────────
+  # Feature 3: DURABLE FUNCTIONS
+  # Multi-step pipeline with checkpoints and human approval
+  # ─────────────────────────────────────────────────────────────
+  DataPipelineFunction:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: saas-data-pipeline
+      Runtime: nodejs20.x
+      Handler: index.handler
+      MemorySize: 1024
+      Timeout: 900
+      # ⬇️ DURABLE EXECUTION CONFIGURATION
+      DurableExecution:
+        Mode: ENABLED
+        # Enables: steps (checkpoints), waits (pause), auto-recovery
+      TenantIsolation:
+        Mode: ENABLED                # Combine with tenant isolation!
+
+# ─────────────────────────────────────────────────────────────
+# COMPARISON: Before vs After
+# ─────────────────────────────────────────────────────────────
+#
+# BEFORE (without these features):
+#   - Tenant isolation: Deploy 1 function per tenant (1000+ functions)
+#   - Heavy compute: Use ECS/EC2 (manage infrastructure)
+#   - Multi-step pipelines: Step Functions + DynamoDB + SQS + custom retry
+#
+# AFTER (with these features):
+#   - Tenant isolation: 1 function, TenantIsolation: ENABLED
+#   - Heavy compute: 1 function, ComputeConfig: ManagedInstances
+#   - Multi-step pipelines: 1 function, DurableExecution: ENABLED
+#
+# Result: 3 functions instead of 1000+, zero infrastructure management
